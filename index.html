@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RakshaPulse — Women Safety & Emergency Alert</title>
+  <style>
+    :root {
+      --bg: #0b0d12;
+      --panel: #141821;
+      --panel-2: #1c2230;
+      --text: #ffffff;
+      --muted: #b6c0d4;
+      --accent: #ef233c;
+      --accent-dark: #b51226;
+      --border: #2a3242;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 460px;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      border-left: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      background: var(--bg);
+    }
+
+    header {
+      padding: 16px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    h1 { margin: 0; font-size: 1.15rem; letter-spacing: 0.02em; }
+    .pill {
+      font-size: 0.78rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .pill.live { color: #fff; background: var(--accent-dark); border-color: var(--accent); }
+
+    main { flex: 1; padding: 16px; padding-bottom: 84px; }
+    .tab { display: none; }
+    .tab.active { display: block; }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    button, a.btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    button.primary { background: var(--accent); border-color: var(--accent); }
+    button.primary:active { background: var(--accent-dark); }
+
+    .sos-wrap { text-align: center; padding: 16px 0; }
+    .sos-btn {
+      width: 170px;
+      height: 170px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 6px solid var(--accent-dark);
+      color: #fff;
+      font-size: 1.4rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .sos-btn.active { background: #fff; color: var(--accent); }
+
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85rem; }
+    .muted { color: var(--muted); font-size: 0.88rem; }
+
+    input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      margin-bottom: 8px;
+    }
+
+    iframe {
+      width: 100%;
+      height: 250px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--panel-2);
+    }
+
+    .contact-item, .station-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .contact-item:last-child, .station-item:last-child { border-bottom: none; }
+
+    nav {
+      position: fixed;
+      bottom: 0;
+      width: 100%;
+      max-width: 460px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      background: var(--panel);
+      border-top: 1px solid var(--border);
+    }
+    nav button {
+      border: none;
+      border-radius: 0;
+      background: transparent;
+      padding: 12px 6px;
+      color: var(--muted);
+    }
+    nav button.active { color: #fff; border-top: 3px solid var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>RakshaPulse</h1>
+      <span id="gpsPill" class="pill">GPS Idle</span>
+    </header>
+
+    <main>
+      <section id="tab-sos" class="tab active">
+        <div class="card sos-wrap">
+          <button id="sosBtn" class="sos-btn" onclick="toggleSos()">SOS</button>
+          <p id="sosStatus" class="muted">Tap SOS to start a 3-second cancellable alert.</p>
+          <button id="cancelSosBtn" onclick="cancelSos()" style="display:none;">Cancel Countdown</button>
+        </div>
+
+        <div class="card">
+          <div class="row" style="margin-bottom:10px;">
+            <button class="primary" onclick="startGps()">Start Live GPS</button>
+            <button onclick="stopGps()">Stop GPS</button>
+            <button onclick="copyLink()">Copy Link</button>
+          </div>
+          <div id="coordsText" class="mono">Waiting for GPS...</div>
+          <div id="metaText" class="muted" style="margin-top:4px;">No coordinates acquired yet.</div>
+          <div style="margin-top:10px;">
+            <a id="mapsLink" class="btn" href="#" target="_blank" rel="noopener" style="display:none;">Open Live Google Maps</a>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="row">
+            <button onclick="triggerFakeCall()">Fake Call</button>
+            <button id="alarmBtn" onclick="toggleAlarm()">Siren: Off</button>
+          </div>
+          <p id="toolStatus" class="muted" style="margin-top:8px;">Ready.</p>
+        </div>
+      </section>
+
+      <section id="tab-map" class="tab">
+        <div class="card">
+          <div class="row" style="margin-bottom:10px;">
+            <button class="primary" onclick="startGps()">Refresh Live GPS</button>
+            <button onclick="copyLink()">Copy Live Link</button>
+          </div>
+          <div id="mapCoords" class="mono" style="margin-bottom:8px;">Waiting for GPS...</div>
+          <iframe id="osmFrame" title="Live Map" src="about:blank"></iframe>
+        </div>
+      </section>
+
+      <section id="tab-contacts" class="tab">
+        <div class="card">
+          <input id="cName" type="text" placeholder="Contact name" />
+          <input id="cPhone" type="tel" placeholder="Phone number (with country code)" />
+          <button class="primary" onclick="addContact()">Save Emergency Contact</button>
+        </div>
+        <div class="card" id="contactList"></div>
+      </section>
+
+      <section id="tab-stations" class="tab">
+        <div class="card">
+          <a id="nearbyPoliceLink" class="btn primary" href="https://www.google.com/maps/search/police+station/" target="_blank" rel="noopener">
+            Find Nearby Police Stations
+          </a>
+          <p class="muted" style="margin-top:8px;">Uses your live coordinates automatically once GPS is active.</p>
+        </div>
+        <div class="card">
+          <div class="station-item"><span>National Emergency</span><a class="btn" href="tel:112">112</a></div>
+          <div class="station-item"><span>Police</span><a class="btn" href="tel:100">100</a></div>
+          <div class="station-item"><span>Women Helpline</span><a class="btn" href="tel:1091">1091</a></div>
+          <div class="station-item"><span>Women in Distress</span><a class="btn" href="tel:181">181</a></div>
+        </div>
+      </section>
+    </main>
+
+    <nav>
+      <button class="active" onclick="switchTab('sos', this)">SOS</button>
+      <button onclick="switchTab('map', this)">Live Map</button>
+      <button onclick="switchTab('contacts', this)">Contacts</button>
+      <button onclick="switchTab('stations', this)">Stations</button>
+    </nav>
+  </div>
+
+  <script>
+    let watchId = null;
+    let latestPos = null;
+    let sosTimer = null;
+    let sosActive = false;
+    let audioCtx = null;
+    let alarmInterval = null;
+
+    function switchTab(name, el) {
+      document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+      document.querySelectorAll("nav button").forEach(b => b.classList.remove("active"));
+      document.getElementById("tab-" + name).classList.add("active");
+      el.classList.add("active");
+    }
+
+    function setPill(text, live = false) {
+      const pill = document.getElementById("gpsPill");
+      pill.textContent = text;
+      pill.classList.toggle("live", live);
+    }
+
+    function startGps() {
+      if (!("geolocation" in navigator)) {
+        setPill("Unsupported");
+        document.getElementById("metaText").textContent = "Geolocation is not supported in this browser.";
+        return;
+      }
+      if (watchId !== null) return;
+
+      setPill("Searching...");
+      watchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          latestPos = pos.coords;
+          const { latitude, longitude, accuracy, speed } = latestPos;
+          const time = new Date(pos.timestamp).toLocaleTimeString();
+          const gmaps = `https://www.google.com/maps?q=${latitude},${longitude}`;
+          const pad = 0.01;
+          const bbox = `${longitude - pad},${latitude - pad},${longitude + pad},${latitude + pad}`;
+
+          setPill("GPS Live", true);
+          document.getElementById("coordsText").textContent = `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`;
+          document.getElementById("mapCoords").textContent = `Lat ${latitude.toFixed(6)} | Lng ${longitude.toFixed(6)} (±${Math.round(accuracy)}m)`;
+          document.getElementById("metaText").textContent =
+            `Accuracy: ±${Math.round(accuracy)}m · Speed: ${speed != null ? speed.toFixed(1) + " m/s" : "n/a"} · ${time}`;
+
+          const link = document.getElementById("mapsLink");
+          link.href = gmaps;
+          link.style.display = "inline-block";
+
+          document.getElementById("osmFrame").src =
+            `https://www.openstreetmap.org/export/embed.html?bbox=${encodeURIComponent(bbox)}&layer=mapnik&marker=${latitude}%2C${longitude}`;
+          document.getElementById("nearbyPoliceLink").href =
+            `https://www.google.com/maps/search/police+station/@${latitude},${longitude},14z`;
+
+          renderContacts();
+        },
+        (err) => {
+          stopGps();
+          setPill("GPS Blocked");
+          document.getElementById("metaText").textContent = `Error ${err.code}: ${err.message}`;
+        },
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }
+      );
+    }
+
+    function stopGps() {
+      if (watchId !== null) {
+        navigator.geolocation.clearWatch(watchId);
+        watchId = null;
+      }
+      setPill("GPS Idle");
+    }
+
+    function getShareUrl() {
+      if (!latestPos) return "";
+      return `https://www.google.com/maps?q=${latestPos.latitude},${latestPos.longitude}`;
+    }
+
+    function copyLink() {
+      const url = getShareUrl();
+      if (!url) return alert("Enable Live GPS first.");
+      navigator.clipboard?.writeText(url);
+      document.getElementById("toolStatus").textContent = "Live location link copied.";
+    }
+
+    function toggleSos() {
+      if (sosActive) {
+        sosActive = false;
+        stopAlarm();
+        document.getElementById("sosBtn").classList.remove("active");
+        document.getElementById("sosBtn").textContent = "SOS";
+        document.getElementById("sosStatus").textContent = "Alert stopped.";
+        return;
+      }
+      let left = 3;
+      document.getElementById("cancelSosBtn").style.display = "inline-block";
+      document.getElementById("sosStatus").textContent = `Sending SOS in ${left}s...`;
+      startGps();
+
+      sosTimer = setInterval(() => {
+        left -= 1;
+        if (left > 0) {
+          document.getElementById("sosStatus").textContent = `Sending SOS in ${left}s...`;
+        } else {
+          clearInterval(sosTimer);
+          sosTimer = null;
+          sosActive = true;
+          document.getElementById("cancelSosBtn").style.display = "none";
+          document.getElementById("sosBtn").classList.add("active");
+          document.getElementById("sosBtn").textContent = "STOP";
+          const url = getShareUrl();
+          document.getElementById("sosStatus").textContent = url
+            ? `SOS active. Share link: ${url}`
+            : "SOS active. Waiting for GPS fix to attach link.";
+          startAlarm();
+        }
+      }, 1000);
+    }
+
+    function cancelSos() {
+      clearInterval(sosTimer);
+      sosTimer = null;
+      document.getElementById("cancelSosBtn").style.display = "none";
+      document.getElementById("sosStatus").textContent = "Countdown cancelled.";
+    }
+
+    function startAlarm() {
+      if (alarmInterval) return;
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      let high = true;
+      alarmInterval = setInterval(() => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.frequency.value = high ? 920 : 640;
+        gain.gain.value = 0.08;
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.25);
+        high = !high;
+      }, 300);
+      document.getElementById("alarmBtn").textContent = "Siren: On";
+    }
+
+    function stopAlarm() {
+      clearInterval(alarmInterval);
+      alarmInterval = null;
+      document.getElementById("alarmBtn").textContent = "Siren: Off";
+    }
+
+    function toggleAlarm() {
+      if (alarmInterval) stopAlarm();
+      else startAlarm();
+    }
+
+    function triggerFakeCall() {
+      document.getElementById("toolStatus").textContent = "Incoming simulated call: Mom · Tap to answer or dismiss.";
+    }
+
+    function loadContacts() {
+      try { return JSON.parse(localStorage.getItem("rakshapulse_contacts") || "[]"); }
+      catch { return []; }
+    }
+
+    function saveContacts(list) {
+      localStorage.setItem("rakshapulse_contacts", JSON.stringify(list));
+    }
+
+    function addContact() {
+      const name = document.getElementById("cName").value.trim();
+      const phone = document.getElementById("cPhone").value.trim();
+      if (!name || !phone) return;
+      const list = loadContacts();
+      list.push({ name, phone });
+      saveContacts(list);
+      document.getElementById("cName").value = "";
+      document.getElementById("cPhone").value = "";
+      renderContacts();
+    }
+
+    function deleteContact(idx) {
+      const list = loadContacts();
+      list.splice(idx, 1);
+      saveContacts(list);
+      renderContacts();
+    }
+
+    function renderContacts() {
+      const list = loadContacts();
+      const container = document.getElementById("contactList");
+      if (!list.length) {
+        container.innerHTML = '<div class="muted">No emergency contacts saved yet.</div>';
+        return;
+      }
+      const shareUrl = getShareUrl();
+      container.innerHTML = list.map((c, i) => {
+        const msg = encodeURIComponent(shareUrl ? `SOS! My live location: ${shareUrl}` : "SOS! Need help.");
+        return `
+          <div class="contact-item">
+            <div><strong>${c.name}</strong><div class="muted">${c.phone}</div></div>
+            <div class="row">
+              <a class="btn" href="tel:${c.phone}">Call</a>
+              <a class="btn" href="sms:${c.phone}?body=${msg}">SMS</a>
+              <button onclick="deleteContact(${i})">Delete</button>
+            </div>
+          </div>`;
+      }).join("");
+    }
+
+    renderContacts();
+  </script>
+</body>
+</html>
